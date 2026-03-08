@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phone Detection — Live Stream</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0b0e17;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    header {
+      width: 100%;
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 18, 30, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(249, 115, 22, 0.15);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #fb923c, #f97316);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.02em;
+    }
+
+    #status-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+
+    #status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      transition: background 0.3s;
+    }
+
+    #status-dot.connected {
+      background: #22c55e;
+    }
+
+    /* ── Main ───────────────────────────────────── */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      gap: 1.5rem;
+      max-width: 1200px;
+      width: 100%;
+    }
+
+    .content-row {
+      display: flex;
+      gap: 1.25rem;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    .action-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      justify-content: center;
+      min-width: 160px;
+    }
+
+    .btn-escalate {
+      padding: 1.25rem 1.5rem;
+      border: 2px solid #f97316;
+      background: #f97316;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-align: center;
+      border-radius: 0;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: none;
+    }
+
+    .btn-escalate:hover {
+      background: #ea580c;
+      border-color: #ea580c;
+    }
+
+    .btn-emergency {
+      padding: 2rem 1.5rem;
+      border: 2px solid #dc2626;
+      background: #dc2626;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex: 1;
+    }
+
+    .btn-emergency:hover {
+      background: #b91c1c;
+      border-color: #b91c1c;
+    }
+
+    /* ── Video container ────────────────────────── */
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border: 1px solid rgba(249, 115, 22, 0.2);
+      background: #000;
+    }
+
+    #stream {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .video-overlay {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(6px);
+      padding: 4px 10px;
+      border-radius: 0;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #f87171;
+    }
+
+    .video-overlay .rec-dot {
+      width: 6px;
+      height: 6px;
+      background: #f87171;
+      border-radius: 50%;
+      animation: blink 1s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.25;
+      }
+    }
+
+    /* ── Alert toasts ───────────────────────────── */
+    #alerts {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 0.75rem;
+      z-index: 200;
+      pointer-events: none;
+    }
+
+    .alert-toast {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: #dc2626;
+      border: 1px solid #b91c1c;
+      padding: 0.85rem 1.25rem;
+      border-radius: 0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #fff;
+      animation: fadeIn 0.3s ease,
+        fadeOut 0.4s ease 3s forwards;
+      pointer-events: auto;
+    }
+
+    .alert-toast .icon {
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    @keyframes fadeOut {
+      from {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      to {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+    }
+
+    /* ── Footer stats ───────────────────────────── */
+    .stats-bar {
+      display: flex;
+      gap: 2rem;
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+
+    .stats-bar span strong {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Auto Patrol</h1>
+    <div id="status-badge">
+      <div id="status-dot"></div>
+      <span id="status-text">Connecting…</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="content-row">
+      <div class="video-wrapper">
+        <img id="stream" alt="YOLO stream" />
+        <div class="video-overlay">
+          <span class="rec-dot"></span>
+          LIVE
+        </div>
+      </div>
+
+      <div class="action-panel">
+        <button class="btn-escalate" id="btn-escalate" onclick="handleEscalate()">ESCALATE</button>
+        <button class="btn-emergency" id="btn-emergency" onclick="handleEmergency()">EMERGENCY</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <span>Frames: <strong id="frame-count">0</strong></span>
+      <span>Alerts: <strong id="alert-count">0</strong></span>
+    </div>
+  </main>
+
+  <div id="alerts"></div>
+
+  <script>
+    const img = document.getElementById('stream');
+    const alertsDiv = document.getElementById('alerts');
+    const dot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const frameCount = document.getElementById('frame-count');
+    const alertCount = document.getElementById('alert-count');
+
+    let frames = 0;
+    let alerts = 0;
+    let cooldown = false;      // prevent alert spam
+    let ready = true;        // gate frame updates on previous load
+
+    function connect() {
+      // Connect to localhost if opened via filesystem (file://)
+      const host = location.host || '127.0.0.1:8000';
+      const ws = new WebSocket(`ws://${host}/ws`);
+
+      ws.binaryType = 'blob';
+
+      ws.onopen = () => {
+        dot.classList.add('connected');
+        statusText.textContent = 'Connected';
+      };
+
+      ws.onclose = () => {
+        dot.classList.remove('connected');
+        statusText.textContent = 'Disconnected — retrying…';
+        setTimeout(connect, 2000);
+      };
+
+      ws.onerror = () => ws.close();
+
+      ws.onmessage = (event) => {
+        if (event.data instanceof Blob) {
+          // Binary → video frame (skip if previous frame still loading)
+          if (!ready) return;
+          ready = false;
+          const url = URL.createObjectURL(event.data);
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            ready = true;
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            ready = true;
+          };
+          img.src = url;
+          frames++;
+          frameCount.textContent = frames;
+        } else {
+          // Text → JSON alert
+          const data = JSON.parse(event.data);
+          if (data.type === 'alert' && !cooldown) {
+            alerts++;
+            alertCount.textContent = alerts;
+            showAlert(data.message);
+            cooldown = true;
+            setTimeout(() => cooldown = false, 2000);
+          }
+        }
+      };
+    }
+
+    function showAlert(msg, bg = '#dc2626') {
+      const el = document.createElement('div');
+      el.className = 'alert-toast';
+      el.style.background = bg;
+      el.style.borderColor = bg;
+      el.innerHTML = `<span class="icon">!</span><span>${msg}</span>`;
+      alertsDiv.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function sendSMS(message) {
+      fetch('/api/sms', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({message})
+      }).then(r => r.json()).then(d => {
+        console.log('SMS:', d.status);
+      }).catch(e => console.error('SMS failed:', e));
+    }
+
+    let escalated = false;
+
+    function handleEscalate() {
+      const btn = document.getElementById('btn-escalate');
+      escalated = !escalated;
+      if (escalated) {
+        btn.textContent = 'DE-ESCALATE';
+        btn.style.background = '#16a34a';
+        btn.style.borderColor = '#16a34a';
+        showAlert('Situation escalated — notifying supervisor', '#f97316');
+        sendSMS('WARNING: Possible altercation at: PATROL 1. Proceed with caution and investigate');
+      } else {
+        btn.textContent = 'ESCALATE';
+        btn.style.background = '';
+        btn.style.borderColor = '';
+        showAlert('Situation de-escalated', '#16a34a');
+        sendSMS('SAFE: Altercation at: PATROL 1, is false-positive or resolved.');
+      }
+    }
+
+    function handleEmergency() {
+      const btn = document.getElementById('btn-emergency');
+      btn.style.background = '#b91c1c';
+      btn.textContent = 'ACTIVATED';
+      setTimeout(() => {
+        btn.style.background = '';
+        btn.textContent = 'EMERGENCY';
+      }, 5000);
+      showAlert('EMERGENCY PROTOCOL ACTIVATED', '#dc2626');
+      sendSMS('EMERGENCY: CALL EMS IMMEDIATELY AND DISPATCH SECURITY AT: PATROL 1.');
+    }
+
+    connect();
+  </script>
+</body>
+
+</html>
